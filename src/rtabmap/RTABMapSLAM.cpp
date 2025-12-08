@@ -1,9 +1,12 @@
 #include "depthai/rtabmap/RTABMapSLAM.hpp"
-
+#include <type_traits>
+#if BOOST_VERSION < 107000
+    #include <type_traits>
+    using std::is_convertible;
+#endif
 #include <pcl/filters/filter.h>
 #include <pcl/point_cloud.h>
 #include <spdlog/spdlog.h>
-
 #include "depthai/pipeline/Pipeline.hpp"
 #include "pipeline/ThreadedNodeImpl.hpp"
 #include "rtabmap/core/util3d.h"
@@ -74,7 +77,8 @@ void RTABMapSLAM::syncCB(std::shared_ptr<dai::ADatatype> data) {
     imgFrame = group->get<dai::ImgFrame>(rectInputName);
     depthFrame = group->get<dai::ImgFrame>(depthInputName);
     if(useFeatures) {
-        featuresFrame = group->get<dai::TrackedFeatures>(featuresInputName);
+        // featuresFrame = group->get<dai::TrackedFeatures>(featuresInputName);
+        featuresFrame = features.get<dai::TrackedFeatures>();
     }
     if(imgFrame != nullptr && depthFrame != nullptr) {
         if(!initialized) {
@@ -85,11 +89,15 @@ void RTABMapSLAM::syncCB(std::shared_ptr<dai::ADatatype> data) {
 
             sensorData = rtabmap::SensorData(imgFrame->getCvFrame(), depthFrame->getCvFrame(), model.left(), imgFrame->getSequenceNum(), stamp);
             std::vector<cv::KeyPoint> keypoints;
-            if(featuresFrame != nullptr) {
-                for(auto& feature : featuresFrame->trackedFeatures) {
-                    keypoints.emplace_back(cv::KeyPoint(feature.position.x, feature.position.y, 3));
+            if (useFeatures){
+                if(featuresFrame != nullptr) {
+                    for(auto& feature : featuresFrame->trackedFeatures) {
+                        keypoints.emplace_back(cv::KeyPoint(feature.position.x, feature.position.y, 3));
+                    }
+                    sensorData.setFeatures(keypoints, std::vector<cv::Point3f>(), cv::Mat());
+                }else{
+                    std::cout << "[WARN]: there is no tracked features in SLAM!" << std::endl;
                 }
-                sensorData.setFeatures(keypoints, std::vector<cv::Point3f>(), cv::Mat());
             }
         }
         passthroughRect.send(imgFrame);
@@ -201,6 +209,7 @@ void RTABMapSLAM::publishPointClouds(const std::map<int, rtabmap::Transform>& op
 
 void RTABMapSLAM::initialize(dai::Pipeline& pipeline, int instanceNum, int width, int height) {
     auto calibHandler = pipeline.getDefaultDevice()->readCalibration();
+    // auto calibHandler = pipeline.getCalibrationData();
     auto cameraId = static_cast<dai::CameraBoardSocket>(instanceNum);
     model = calibHandler.getRTABMapCameraModel(cameraId, width, height, localTransform, alphaScaling);
     if(!databasePath.empty()) {

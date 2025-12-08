@@ -330,7 +330,9 @@ ImgFrame& ImgFrame::setCvFrame(cv::Mat mat, Type type) {
             }
             if(type == Type::GRAY8 || type == Type::RAW8) {
                 output.convertTo(output, CV_8UC1);
-            } else {
+            } else if (type == Type::RAW16) {
+                output.convertTo(output, CV_16UC1);
+            } else if (type == Type::GRAYF16) {
                 output.convertTo(output, CV_16FC1);
             }
             setFrame(output);

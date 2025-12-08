@@ -35,8 +35,52 @@ inline std::shared_ptr<Buffer> getVideoMessage(const proto::img_frame::ImgFrame&
     auto imgFrame = std::make_shared<ImgFrame>();
     utility::setProtoMessage(*imgFrame, &metadata, true);
 
-    assert(frame.size() == imgFrame->getWidth() * imgFrame->getHeight() * 3);
-    cv::Mat img(imgFrame->getHeight(), imgFrame->getWidth(), CV_8UC3, frame.data());
+    cv::Mat img;
+    if (outFrameType == ImgFrame::Type::RAW16) {
+        // 1. 获取元数据
+    int height = imgFrame->getHeight();
+    int width = imgFrame->getWidth();
+
+    // // 2. 验证：此时 'frame' 向量必须包含 8UC3 数据
+    // //    (来自 VideoCapture)
+    // assert(frame.size() == height * width * 3);
+
+    // 3. 将输入的 8-bit 向量数据 包装 成一个 8UC3 cv::Mat (无复制)
+    //    注意：OpenCV 的默认顺序是 BGR
+    cv::Mat packed_8uc3_img(height, width, CV_8UC3, frame.data());
+
+    // 4. 分离 B, G, R 通道
+    std::vector<cv::Mat> channels(3);
+    cv::split(packed_8uc3_img, channels);
+
+    // 根据我们的“打包”约定：
+    // channels[0] 是 B (未使用)
+    // channels[1] 是 G (存储了 低8位, Low Byte)
+    // channels[2] 是 R (存储了 高8位, High Byte)
+
+    // 5. 准备类型转换
+    // 必须先将通道转换为 16-bit (CV_16U)，
+    // 否则位移操作 (<< 8) 会在 8-bit 级别溢出。
+    cv::Mat low_byte_16u, high_byte_16u;
+    channels[1].convertTo(low_byte_16u, CV_16U); // 低8位
+    channels[2].convertTo(high_byte_16u, CV_16U); // 高8位
+
+    // 6. 执行解包 (还原)
+    // 目标: img = (high_byte_16u << 8) | low_byte_16u;
+
+    cv::Mat high_shifted;
+    // (1) 将高8位左移8位 (等同于 * 256)
+    cv::multiply(high_byte_16u, cv::Scalar(256.0), high_shifted);    
+    // (2) 'img' 是函数的最终 Mat。
+    //     将移位后的高位与低位进行 "按位或" 运算，将它们合并。
+    cv::bitwise_or(high_shifted, low_byte_16u, img);
+    // cv::multiply(img, cv::Scalar(0.2), img);
+
+    } else {
+        assert(frame.size() == imgFrame->getWidth() * imgFrame->getHeight() * 3);
+        img = cv::Mat(imgFrame->getHeight(), imgFrame->getWidth(), CV_8UC3, frame.data());
+    }
+   
     imgFrame->setCvFrame(img, outFrameType);
     return std::dynamic_pointer_cast<Buffer>(imgFrame);
 }
