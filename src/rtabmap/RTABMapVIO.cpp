@@ -1,7 +1,9 @@
 #include "depthai/rtabmap/RTABMapVIO.hpp"
 
 #include "depthai/pipeline/Pipeline.hpp"
-
+#include <fstream>
+#include <iomanip>
+#include <Eigen/Geometry>
 namespace dai {
 namespace node {
 
@@ -11,8 +13,8 @@ void RTABMapVIO::buildInternal() {
     // sync->setSyncThreshold(std::chrono::milliseconds(500));
     localTransform = rtabmap::Transform::getIdentity();
 
-    rtabmap::Transform opticalTransform(0, 0, 1, 0, -1, 0, 0, 0, 0, -1, 0, 0);
-    localTransform = localTransform * opticalTransform.inverse();
+    // rtabmap::Transform opticalTransform(0, 0, 1, 0, -1, 0, 0, 0, 0, -1, 0, 0);
+    // localTransform = localTransform * opticalTransform.inverse();
 
     inSync.setBlocking(false);
     inSync.setMaxSize(0);
@@ -137,6 +139,25 @@ void RTABMapVIO::syncCB(std::shared_ptr<dai::ADatatype> data) {
             rtabmap::OdometryInfo info;
             auto pose = odom->process(sensorData, &info);
             pose = localTransform * pose * localTransform.inverse();
+        //     if(trajectoryFile.is_open() && !pose.isNull()) {
+        //     Eigen::Quaternionf q = pose.getQuaternionf();
+        //     trajectoryFile << std::fixed << std::setprecision(6) 
+        //                 << stamp << " "
+        //                 << pose.x() << " " << pose.y() << " " << pose.z() << " "
+        //                 << q.x() << " " << q.y() << " " << q.z() << " " << q.w()
+        //                 << std::endl;
+        // }else{
+        //     if ( !trajectoryFile.is_open() ){
+        //         std::cout << "trajectoryFile is not opened!" << std::endl;
+        //     }else if (pose.isNull()){
+        //                 std::cout << "pose is null!" << std::endl;
+
+        //     }else{
+        //                 std::cout << "other reason" << std::endl;
+
+        //     }
+
+        // }
             auto out = std::make_shared<dai::TransformData>(pose);
             transform.send(out);
             passthroughRect.send(imgFrame);
@@ -168,6 +189,12 @@ void RTABMapVIO::reset(std::shared_ptr<TransformData> transform) {
 void RTABMapVIO::setParams(const rtabmap::ParametersMap& params) { rtabParams = params; }
 
 void RTABMapVIO::initialize(dai::Pipeline& pipeline, int instanceNum, int width, int height) {
+    // trajectoryFile.open("trajectory.txt",std::ios::app);
+    // if (!trajectoryFile.is_open()) {
+    //     std::cerr << "Failed to open file: trajectory.txt"  << std::endl;
+    // }
+
+    
     auto calibHandler = pipeline.getDefaultDevice()->readCalibration();
     // auto calibHandler = pipeline.getCalibrationData();
     auto cameraId = static_cast<dai::CameraBoardSocket>(instanceNum);

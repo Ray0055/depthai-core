@@ -209,9 +209,9 @@ class RTABMapSLAM : public dai::NodeCRTP<dai::node::ThreadedHostNode, RTABMapSLA
     bool loadDatabaseOnStart = false;
     bool saveDatabaseOnClose = false;
     bool saveDatabasePeriodically = false;
-    bool publishObstacleCloud = true;
-    bool publishGroundCloud = true;
-    bool publishGrid = true;
+    bool publishObstacleCloud = false;
+    bool publishGroundCloud = false;
+    bool publishGrid = false;
     float freq = 1.0f;
 };
 }  // namespace node

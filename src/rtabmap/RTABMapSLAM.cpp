@@ -20,8 +20,8 @@ void RTABMapSLAM::buildInternal() {
     sync->setRunOnHost(false);
     alphaScaling = -1.0;
     localTransform = rtabmap::Transform::getIdentity();
-    rtabmap::Transform opticalTransform(0, 0, 1, 0, -1, 0, 0, 0, 0, -1, 0, 0);
-    localTransform = localTransform * opticalTransform;
+    // rtabmap::Transform opticalTransform(0, 0, 1, 0, -1, 0, 0, 0, 0, -1, 0, 0);
+    // localTransform = localTransform * opticalTransform;
     rect.setBlocking(false);
     rect.setMaxSize(1);
     depth.setBlocking(false);
@@ -143,12 +143,15 @@ void RTABMapSLAM::run() {
 
                     if(optimizedPoses.find(stats.getLastSignatureData().id()) != optimizedPoses.end()) {
                         const rtabmap::Signature& node = stats.getLastSignatureData();
-                        localMaps->add(node.id(),
+                        if (node.sensorData().gridCellSize() > 0.0f){
+                    localMaps->add(node.id(),
                                        node.sensorData().gridGroundCellsRaw(),
                                        node.sensorData().gridObstacleCellsRaw(),
                                        node.sensorData().gridEmptyCellsRaw(),
                                        node.sensorData().gridCellSize(),
                                        node.sensorData().gridViewPoint());
+                        }
+                        
                     }
 
                     if(publishGrid) {
